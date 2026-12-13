@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { formatDistanceToNow } from "date-fns";
 import { celebrateXP } from "@/lib/celebrate";
 import { cn } from "@/lib/utils";
+import { MyVouchers, VoucherPassDialog, type VoucherDisplayData } from "@/components/profile/MyVouchers";
 
 const getDealBadge = (dealType: string, discountValue: number | null) => {
   switch (dealType) {
@@ -55,6 +56,7 @@ export default function Deals() {
   const { data: userXP = 0 } = useUserXP();
   const redeemDeal = useRedeemDeal();
   const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const [voucher, setVoucher] = useState<VoucherDisplayData | null>(null);
 
   const toggleInList = (key: "price" | "cuisines", v: string) => {
     setFilters((f) => ({
@@ -83,11 +85,22 @@ export default function Deals() {
     filters.price.length + filters.cuisines.length +
     (filters.halal ? 1 : 0) + (filters.familyFriendly ? 1 : 0) + (filters.openNow ? 1 : 0);
 
-  const handleRedeem = (dealId: string, xpCost: number) => {
+  const handleRedeem = (deal: Deal) => {
     if (!user) return;
     redeemDeal.mutate(
-      { dealId, xpCost },
-      { onSuccess: () => celebrateXP(xpCost) }
+      { dealId: deal.id, xpCost: deal.xp_cost || 0 },
+      { onSuccess: (redemptionId) => {
+        celebrateXP(deal.xp_cost || 0);
+        setVoucher({
+          id: redemptionId,
+          dealTitle: deal.title,
+          restaurantName: deal.restaurant?.name || "Restaurant",
+          address: deal.restaurant?.address || null,
+          terms: deal.terms || deal.description,
+          expiresAt: deal.expires_at,
+          redeemedAt: new Date().toISOString(),
+        });
+      } }
     );
   };
 
@@ -261,7 +274,7 @@ export default function Deals() {
                                 variant="gold"
                                 size="sm"
                                 disabled={!canAfford || redeemDeal.isPending}
-                                onClick={() => handleRedeem(deal.id, deal.xp_cost || 0)}
+                                onClick={() => handleRedeem(deal)}
                               >
                                 {redeemDeal.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : canAfford ? "Redeem" : "Need more XP"}
                               </Button>
@@ -296,6 +309,7 @@ export default function Deals() {
       </main>
 
       <Footer />
+      <VoucherPassDialog voucher={voucher} open={!!voucher} onOpenChange={(open) => { if (!open) setVoucher(null); }} />
     </div>
   );
 }

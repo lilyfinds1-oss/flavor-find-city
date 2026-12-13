@@ -17,6 +17,7 @@ export interface Deal {
   restaurant?: {
     name: string;
     slug: string;
+    address?: string | null;
     cover_image: string | null;
     cuisines?: string[] | null;
     is_halal?: boolean | null;
@@ -37,6 +38,7 @@ export function useDeals() {
           restaurant:restaurants!deals_restaurant_id_fkey (
             name,
             slug,
+            address,
             cover_image,
             cuisines,
             is_halal,
@@ -108,13 +110,15 @@ export function useRedeemDeal() {
       }
 
       // Insert redemption
-      const { error: redemptionError } = await supabase
+      const { data: redemption, error: redemptionError } = await supabase
         .from("deal_redemptions")
         .insert({
           deal_id: dealId,
           user_id: user.id,
           xp_spent: xpCost,
-        });
+        })
+        .select("id")
+        .single();
 
       if (redemptionError) throw redemptionError;
 
@@ -135,12 +139,13 @@ export function useRedeemDeal() {
         reference_id: dealId,
       });
 
-      return true;
+      return redemption.id;
     },
     onSuccess: () => {
       toast.success("Deal redeemed successfully!");
       queryClient.invalidateQueries({ queryKey: ["user-xp"] });
       queryClient.invalidateQueries({ queryKey: ["deals"] });
+      queryClient.invalidateQueries({ queryKey: ["my-vouchers", user?.id] });
     },
     onError: (error: Error) => {
       toast.error(error.message || "Failed to redeem deal");

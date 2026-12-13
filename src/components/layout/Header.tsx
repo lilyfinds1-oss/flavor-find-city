@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, X, Search, MapPin, User, Sparkles, Trophy, ChevronDown, Shield, LogOut, Zap, CreditCard, Users, MoreHorizontal, Map, Tag, Star, BookOpen, MessageSquare, Heart, UtensilsCrossed, Download, Settings, BarChart3 } from "lucide-react";
+import { Menu, X, Search, MapPin, User, Sparkles, Trophy, ChevronDown, Shield, LogOut, Zap, CreditCard, Users, MoreHorizontal, Map, Tag, Star, BookOpen, MessageSquare, Heart, UtensilsCrossed, Download, Settings, BarChart3, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -213,6 +213,12 @@ export function Header() {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
+                  <Link to="/profile#vouchers" className="cursor-pointer">
+                    <Ticket className="w-4 h-4 mr-2" />
+                    My Vouchers
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                   <Link to="/community" className="cursor-pointer">
                     <MessageSquare className="w-4 h-4 mr-2" />
                     My Posts
@@ -332,6 +338,14 @@ export function Header() {
             </div>
             {user && (
               <div className="border-t border-border/30 mt-2 pt-2">
+                <Link
+                  to="/profile#vouchers"
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-foreground hover:bg-muted/50"
+                >
+                  <Ticket className="w-5 h-5 text-primary" />
+                  <span className="font-medium">My Vouchers</span>
+                </Link>
                 <button
                   onClick={() => {
                     signOut();

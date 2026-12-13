@@ -22,6 +22,7 @@ import { SEOHead } from "@/components/seo/SEOHead";
 import { CommunityActivity } from "@/components/profile/CommunityActivity";
 import { AccountSettings } from "@/components/profile/AccountSettings";
 import { DietaryPreferences } from "@/components/profile/DietaryPreferences";
+import { MyVouchers } from "@/components/profile/MyVouchers";
 
 interface Profile {
   id: string;
@@ -57,6 +58,12 @@ export default function ProfilePage() {
   useEffect(() => {
     if (user) fetchProfile();
   }, [user]);
+
+  useEffect(() => {
+    if (!loading && window.location.hash === "#vouchers") {
+      document.getElementById("vouchers")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [loading]);
 
   const fetchProfile = async () => {
     if (!user) return;
@@ -264,6 +271,9 @@ export default function ProfilePage() {
 
           {/* Community Activity */}
           <CommunityActivity />
+
+          {/* Saved Restaurants */}
+          <MyVouchers />
 
           {/* Saved Restaurants */}
           <SavedRestaurants />
