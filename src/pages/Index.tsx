@@ -15,6 +15,7 @@ import { TrendingDiscussions } from "@/components/community/TrendingDiscussions"
 import { PWASection } from "@/components/home/PWASection";
 import { BentoHighlights } from "@/components/home/BentoHighlights";
 import { LivePulseMarquee } from "@/components/discover/LivePulseMarquee";
+import { FoodRoulette } from "@/components/discover/FoodRoulette";
 import { SEOHead } from "@/components/seo/SEOHead";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { useAuth } from "@/hooks/useAuth";
@@ -63,6 +64,7 @@ const Index = () => {
         <AIPromptHero onSearch={handleSearch} />
         <LiveTrendingBar />
         <LivePulseMarquee />
+        <FoodRoulette />
         <BentoHighlights />
         <RecommendedForYou />
         <TopRatedSection />

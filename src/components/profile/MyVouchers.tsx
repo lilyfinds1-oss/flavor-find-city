@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Clock3, Copy, MapPin, QrCode, Ticket } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { getVoucherCode, getVoucherStatus, type VoucherStatus } from "@/lib/voucher-utils";
 
 interface RedemptionRow {
   id: string;
@@ -33,16 +34,7 @@ export interface VoucherDisplayData {
   terms: string | null;
   expiresAt: string | null;
   redeemedAt: string | null;
-}
-
-export function getVoucherCode(id: string) {
-  return `CB-${id.replaceAll("-", "").slice(0, 8).toUpperCase()}`;
-}
-
-function voucherStatus(voucher: VoucherDisplayData): "active" | "used" | "expired" {
-  if (voucher.usedAt) return "used";
-  if (voucher.expiresAt && new Date(voucher.expiresAt).getTime() < Date.now()) return "expired";
-  return "active";
+  usedAt?: string | null;
 }
 
 function getVoucherLink(id: string) {
@@ -130,8 +122,9 @@ export function VoucherPassDialog({
 
 export function MyVouchers() {
   const { user } = useAuth();
-  const [filter, setFilter] = useState<"active" | "used" | "expired">("active");
+  const [filter, setFilter] = useState<VoucherStatus>("active");
   const [selectedVoucher, setSelectedVoucher] = useState<VoucherDisplayData | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["my-vouchers", user?.id],
@@ -165,11 +158,31 @@ export function MyVouchers() {
     usedAt: row.used_at,
   }] : []);
   const counts = {
-    active: vouchers.filter((voucher) => voucherStatus(voucher) === "active").length,
-    used: vouchers.filter((voucher) => voucherStatus(voucher) === "used").length,
-    expired: vouchers.filter((voucher) => voucherStatus(voucher) === "expired").length,
+    active: vouchers.filter((voucher) => getVoucherStatus(voucher) === "active").length,
+    used: vouchers.filter((voucher) => getVoucherStatus(voucher) === "used").length,
+    expired: vouchers.filter((voucher) => getVoucherStatus(voucher) === "expired").length,
   };
-  const visibleVouchers = vouchers.filter((voucher) => voucherStatus(voucher) === filter);
+  const visibleVouchers = vouchers.filter((voucher) => getVoucherStatus(voucher) === filter);
+
+  useEffect(() => {
+    const voucherId = searchParams.get("voucher");
+    if (!voucherId || !rows.length) return;
+    const row = rows.find((item) => item.id === voucherId);
+    if (!row?.deal) return;
+    setSelectedVoucher({
+      id: row.id,
+      dealTitle: row.deal.title,
+      restaurantName: row.deal.restaurant?.name || "Restaurant",
+      address: row.deal.restaurant?.address || null,
+      terms: row.deal.terms || row.deal.description,
+      expiresAt: row.deal.expires_at,
+      redeemedAt: row.redeemed_at,
+      usedAt: row.used_at,
+    });
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("voucher");
+    setSearchParams(nextParams, { replace: true });
+  }, [rows, searchParams, setSearchParams]);
 
   return (
     <section id="vouchers" className="md:col-span-3 scroll-mt-24">
@@ -203,7 +216,7 @@ export function MyVouchers() {
           ) : visibleVouchers.length ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {visibleVouchers.map((voucher) => {
-                const status = voucherStatus(voucher);
+                const status = getVoucherStatus(voucher);
                 return (
                   <button
                     key={voucher.id}
