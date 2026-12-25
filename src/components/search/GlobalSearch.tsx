@@ -1,11 +1,21 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, X, MapPin, Star, TrendingUp, Sparkles } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  CommandShortcut,
+} from "@/components/ui/command";
 import { supabase } from "@/integrations/supabase/client";
-import { cn } from "@/lib/utils";
 import { useAISearch, isNaturalLanguageQuery } from "@/hooks/useAISearch";
+import { useCategories, useNeighborhoods } from "@/hooks/useRestaurants";
+import { useCity } from "@/contexts/CityContext";
+import { Compass, MapPin, Search, Sparkles, Star, Tag, Utensils } from "lucide-react";
 
 interface SearchResult {
   id: string;
@@ -27,217 +37,131 @@ export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
   const [query, setQuery] = useState("");
   const [keywordResults, setKeywordResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
-  const [isAIMode, setIsAIMode] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-
+  const { city } = useCity();
+  const { data: categories = [] } = useCategories();
+  const { data: neighborhoods = [] } = useNeighborhoods();
   const shouldUseAI = isNaturalLanguageQuery(query);
   const { data: aiResults, isLoading: aiLoading } = useAISearch(query, isOpen && shouldUseAI);
 
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-    } else {
-      setQuery("");
+    if (!isOpen || !query.trim() || shouldUseAI || !city?.name) {
       setKeywordResults([]);
-      setIsAIMode(false);
-    }
-  }, [isOpen]);
-
-  // Keyword search fallback for simple queries
-  useEffect(() => {
-    if (!query.trim() || shouldUseAI) {
-      setKeywordResults([]);
+      setLoading(false);
       return;
     }
 
-    const timer = setTimeout(async () => {
+    const timer = window.setTimeout(async () => {
+      const safeQuery = query.replace(/[(),.*%\\]/g, " ").trim().slice(0, 100);
+      if (!safeQuery) {
+        setKeywordResults([]);
+        return;
+      }
       setLoading(true);
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("restaurants")
         .select("id, name, slug, neighborhood, cuisines, average_rating, cover_image")
-        .or(`name.ilike.%${query}%,neighborhood.ilike.%${query}%,address.ilike.%${query}%`)
+        .eq("city", city.name)
+        .eq("is_active", true)
+        .or(`name.ilike.%${safeQuery}%,neighborhood.ilike.%${safeQuery}%,address.ilike.%${safeQuery}%`)
+        .order("ranking_score", { ascending: false })
         .limit(8);
 
-      setKeywordResults(data || []);
+      if (!error) setKeywordResults((data || []) as SearchResult[]);
       setLoading(false);
-    }, 300);
+    }, 220);
 
-    return () => clearTimeout(timer);
-  }, [query, shouldUseAI]);
+    return () => window.clearTimeout(timer);
+  }, [city?.name, isOpen, query, shouldUseAI]);
 
-  const results: SearchResult[] = shouldUseAI
-    ? (aiResults || []).map((r) => ({
-        id: r.id,
-        name: r.name,
-        slug: r.slug,
-        neighborhood: r.neighborhood,
-        cuisines: r.cuisines,
-        average_rating: r.average_rating,
-        cover_image: r.cover_image,
-        aiReason: r.aiReason,
-      }))
+  useEffect(() => {
+    if (!isOpen) setQuery("");
+  }, [isOpen]);
+
+  const restaurants: SearchResult[] = shouldUseAI
+    ? (aiResults || []).map((restaurant) => ({
+      id: restaurant.id,
+      name: restaurant.name,
+      slug: restaurant.slug,
+      neighborhood: restaurant.neighborhood,
+      cuisines: restaurant.cuisines,
+      average_rating: restaurant.average_rating,
+      cover_image: restaurant.cover_image,
+      aiReason: restaurant.aiReason,
+    }))
     : keywordResults;
 
   const isSearching = shouldUseAI ? aiLoading : loading;
-
-  const handleSelect = (slug: string) => {
+  const handleSelect = (action: () => void) => {
     onClose();
-    navigate(`/restaurant/${slug}`);
+    action();
   };
-
-  const handleExplore = () => {
-    onClose();
-    navigate(`/explore?q=${encodeURIComponent(query)}`);
-  };
-
-  if (!isOpen) return null;
+  const exploreQuery = () => navigate(`/explore?q=${encodeURIComponent(query)}`);
 
   return (
-    <div className="fixed inset-0 z-[60]" onClick={onClose}>
-      <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" />
-      <div
-        className="relative max-w-2xl mx-auto mt-20 px-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="bg-card border border-border rounded-2xl shadow-xl overflow-hidden animate-scale-in">
-          {/* Search Input */}
-          <div className="flex items-center gap-3 px-5 border-b border-border">
-            {shouldUseAI ? (
-              <Sparkles className="w-5 h-5 text-primary shrink-0" />
-            ) : (
-              <Search className="w-5 h-5 text-muted-foreground shrink-0" />
-            )}
-            <Input
-              ref={inputRef}
-              type="text"
-              placeholder="Try 'cheap spicy food near Model Town' or just a name..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") onClose();
-                if (e.key === "Enter" && query) handleExplore();
-              }}
-              className="border-0 bg-transparent h-14 text-lg focus-visible:ring-0 px-0"
-            />
-            <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+    <CommandDialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }} shouldFilter={!shouldUseAI}>
+      <CommandInput
+        value={query}
+        onValueChange={setQuery}
+        placeholder="Search restaurants, areas, cuisines, deals…"
+        aria-label="Search restaurants, areas, cuisines, and deals"
+      />
+      <CommandList className="max-h-[min(60vh,480px)]">
+        {isSearching && <div className="px-4 py-6 text-center text-sm text-muted-foreground">{shouldUseAI ? "Finding places for you…" : "Searching this city…"}</div>}
+        {!isSearching && query.trim() && restaurants.length === 0 && !shouldUseAI && <CommandEmpty>No matching places found.</CommandEmpty>}
+        {!isSearching && query.trim() && shouldUseAI && restaurants.length === 0 && <div className="px-4 py-5 text-center text-sm text-muted-foreground">No restaurant matches yet. Try another craving.</div>}
 
-          {/* AI mode indicator */}
-          {shouldUseAI && query && (
-            <div className="px-5 py-2 bg-primary/5 border-b border-border flex items-center gap-2 text-xs text-primary">
-              <Sparkles className="w-3 h-3" />
-              AI-powered semantic search active
-            </div>
-          )}
+        {restaurants.length > 0 && (
+          <CommandGroup heading={shouldUseAI ? "AI-picked restaurants" : `Restaurants in ${city?.name || "your city"}`}>
+            {restaurants.map((restaurant) => (
+              <CommandItem
+                key={restaurant.id}
+                value={shouldUseAI ? `restaurant ${restaurant.id}` : [restaurant.name, restaurant.neighborhood, ...(restaurant.cuisines || [])].filter(Boolean).join(" ")}
+                onSelect={() => handleSelect(() => navigate(`/restaurant/${restaurant.slug}`))}
+                className="gap-3"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                  {restaurant.cover_image ? <img src={restaurant.cover_image} alt="" className="h-full w-full object-cover" /> : <Utensils className="h-4 w-4 text-muted-foreground" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-medium">{restaurant.name}</span>
+                    {restaurant.average_rating && Number(restaurant.average_rating) > 0 && <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Star className="h-3 w-3 fill-amber text-amber" />{Number(restaurant.average_rating).toFixed(1)}</span>}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">{[restaurant.neighborhood, restaurant.cuisines?.[0]?.replace(/_/g, " ")].filter(Boolean).join(" · ") || "Restaurant"}</span>
+                  {restaurant.aiReason && <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-primary"><Sparkles className="h-3 w-3" />{restaurant.aiReason}</span>}
+                </span>
+              </CommandItem>
+            ))}
+            {query.trim() && !shouldUseAI && <CommandItem value={`all results ${query}`} onSelect={() => handleSelect(exploreQuery)}><Search className="mr-2 h-4 w-4" /> Search all for “{query}”</CommandItem>}
+          </CommandGroup>
+        )}
 
-          {/* Results */}
-          <div className="max-h-[60vh] overflow-y-auto">
-            {isSearching && (
-              <div className="p-6 text-center text-muted-foreground text-sm">
-                {shouldUseAI ? "AI is finding the best matches..." : "Searching..."}
-              </div>
-            )}
-
-            {!isSearching && results.length > 0 && (
-              <div className="p-2">
-                {results.map((r) => (
-                  <button
-                    key={r.id}
-                    onClick={() => handleSelect(r.slug)}
-                    className="w-full flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left"
-                  >
-                    <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-muted">
-                      {r.cover_image && (
-                        <img src={r.cover_image} alt={r.name} className="w-full h-full object-cover" />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium truncate">{r.name}</p>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        {r.neighborhood && (
-                          <span className="flex items-center gap-1">
-                            <MapPin className="w-3 h-3" />
-                            {r.neighborhood}
-                          </span>
-                        )}
-                        {r.average_rating && Number(r.average_rating) > 0 && (
-                          <span className="flex items-center gap-1">
-                            <Star className="w-3 h-3 text-amber" />
-                            {Number(r.average_rating).toFixed(1)}
-                          </span>
-                        )}
-                      </div>
-                      {r.aiReason && (
-                        <p className="text-xs text-primary mt-0.5 flex items-center gap-1">
-                          <Sparkles className="w-3 h-3" />
-                          {r.aiReason}
-                        </p>
-                      )}
-                    </div>
-                    {r.cuisines && r.cuisines.length > 0 && (
-                      <Badge variant="secondary" className="text-xs shrink-0">
-                        {r.cuisines[0].replace("_", " ")}
-                      </Badge>
-                    )}
-                  </button>
-                ))}
-                {query && (
-                  <button
-                    onClick={handleExplore}
-                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors text-primary text-sm font-medium"
-                  >
-                    <TrendingUp className="w-4 h-4" />
-                    View all results for "{query}"
-                  </button>
-                )}
-              </div>
-            )}
-
-            {!isSearching && query && results.length === 0 && (
-              <div className="p-8 text-center">
-                <p className="text-muted-foreground mb-2">No restaurants found for "{query}"</p>
-                <button
-                  onClick={handleExplore}
-                  className="text-primary text-sm font-medium hover:underline"
-                >
-                  Search on Explore page →
-                </button>
-              </div>
-            )}
-
-            {!query && (
-              <div className="p-4">
-                <p className="text-xs text-muted-foreground mb-3 px-2">Try asking naturally</p>
-                <div className="flex flex-wrap gap-2 px-2">
-                  {["cheap spicy food near DHA", "best biryani nearby", "romantic dinner spots", "Halal", "Fine Dining", "late night pizza"].map((tag) => (
-                    <button
-                      key={tag}
-                      onClick={() => setQuery(tag)}
-                      className="chip text-xs"
-                    >
-                      {tag}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="border-t border-border px-5 py-2.5 flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted font-mono text-[10px]">ESC</kbd> to close
-            </span>
-            <span>
-              {shouldUseAI && <Sparkles className="w-3 h-3 inline mr-1" />}
-              <kbd className="px-1.5 py-0.5 rounded bg-muted font-mono text-[10px]">↵</kbd> to explore
-            </span>
-          </div>
-        </div>
+        <CommandSeparator />
+        <CommandGroup heading="Explore by area">
+          {(query ? neighborhoods.filter((area) => area.toLowerCase().includes(query.toLowerCase())) : neighborhoods).slice(0, 6).map((area) => (
+            <CommandItem key={area} value={`area ${area}`} onSelect={() => handleSelect(() => navigate(`/explore?neighborhood=${encodeURIComponent(area)}`))}>
+              <MapPin className="mr-2 h-4 w-4 text-primary" /> {area}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        <CommandGroup heading="Cuisines">
+          {(query ? categories.filter((category) => `${category.name} ${category.slug}`.toLowerCase().includes(query.toLowerCase())) : categories).slice(0, 8).map((category) => (
+            <CommandItem key={category.slug} value={`cuisine ${category.name} ${category.slug}`} onSelect={() => handleSelect(() => navigate(`/explore?cuisine=${encodeURIComponent(category.slug)}`))}>
+              <Utensils className="mr-2 h-4 w-4 text-amber" /> {category.icon} {category.name}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        <CommandGroup heading="Quick links">
+          <CommandItem value="deals offers coupons" onSelect={() => handleSelect(() => navigate("/deals"))}><Tag className="mr-2 h-4 w-4 text-primary" /> Deals and vouchers</CommandItem>
+          <CommandItem value="top 100 restaurants best rated" onSelect={() => handleSelect(() => navigate("/top-100"))}><Star className="mr-2 h-4 w-4 text-amber" /> Top 100 restaurants</CommandItem>
+          <CommandItem value="map nearby restaurant" onSelect={() => handleSelect(() => navigate("/map"))}><Compass className="mr-2 h-4 w-4 text-primary" /> Open the map</CommandItem>
+        </CommandGroup>
+      </CommandList>
+      <div className="flex items-center justify-between border-t px-4 py-2 text-[11px] text-muted-foreground">
+        <span>{shouldUseAI && <Badge variant="secondary" className="mr-2 gap-1 text-[10px]"><Sparkles className="h-3 w-3" /> AI search</Badge>}CityBites quick search</span>
+        <span><kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">ESC</kbd> close</span>
       </div>
-    </div>
+    </CommandDialog>
   );
 }

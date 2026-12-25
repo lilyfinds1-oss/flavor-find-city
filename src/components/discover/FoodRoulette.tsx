@@ -39,9 +39,10 @@ function matchesMood(restaurant: Restaurant, moodLabel: string) {
   const searchText = [restaurant.name, restaurant.description, restaurant.ambience, ...(restaurant.tags || []), ...(restaurant.signature_dishes || [])]
     .filter(Boolean)
     .join(" ")
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/_/g, " ");
   const cuisines = (restaurant.cuisines || []).map((cuisine) => cuisine.toLowerCase());
-  return mood.matches.some((match) => cuisines.includes(match) || searchText.includes(match.replaceAll("_", " ")) || searchText.includes(match));
+  return mood.matches.some((match) => cuisines.includes(match) || searchText.includes(match.replace(/_/g, " ")) || searchText.includes(match));
 }
 
 export function FoodRoulette() {

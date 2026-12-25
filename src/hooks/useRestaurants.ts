@@ -32,6 +32,10 @@ export type Restaurant = {
   city_rank: number | null;
   is_verified: boolean;
   is_promoted: boolean;
+  has_reservations?: boolean;
+  tags?: string[] | null;
+  ambience?: string | null;
+  hours?: Record<string, unknown> | null;
 };
 
 export function useRestaurants(options?: {
