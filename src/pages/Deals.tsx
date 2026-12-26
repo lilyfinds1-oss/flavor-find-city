@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Gift, Clock, Ticket, Loader2, Filter, Flame, Users, Utensils, X } from "lucide-react";
@@ -14,6 +15,7 @@ import { formatDistanceToNow } from "date-fns";
 import { celebrateXP } from "@/lib/celebrate";
 import { cn } from "@/lib/utils";
 import { MyVouchers, VoucherPassDialog, type VoucherDisplayData } from "@/components/profile/MyVouchers";
+import { ShareLink } from "@/components/restaurant/ShareLink";
 
 const getDealBadge = (dealType: string, discountValue: number | null) => {
   switch (dealType) {
@@ -57,6 +59,7 @@ export default function Deals() {
   const redeemDeal = useRedeemDeal();
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [voucher, setVoucher] = useState<VoucherDisplayData | null>(null);
+  const [searchParams] = useSearchParams();
 
   const toggleInList = (key: "price" | "cuisines", v: string) => {
     setFilters((f) => ({
@@ -84,6 +87,12 @@ export default function Deals() {
   const activeCount =
     filters.price.length + filters.cuisines.length +
     (filters.halal ? 1 : 0) + (filters.familyFriendly ? 1 : 0) + (filters.openNow ? 1 : 0);
+
+  useEffect(() => {
+    const dealId = searchParams.get("deal");
+    if (!dealId || !deals?.length) return;
+    document.getElementById(`deal-${dealId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [deals, searchParams]);
 
   const handleRedeem = (deal: Deal) => {
     if (!user) return;
@@ -232,13 +241,14 @@ export default function Deals() {
                     return (
                       <motion.div
                         key={deal.id}
+                        id={`deal-${deal.id}`}
                         layout
                         initial={{ opacity: 0, y: 18, scale: 0.98 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.95 }}
                         transition={{ type: "spring", stiffness: 220, damping: 24 }}
                         whileHover={{ y: -4 }}
-                        className="group bg-card rounded-2xl border border-border/50 overflow-hidden shadow-sm hover:shadow-xl hover:shadow-primary/10 transition-shadow"
+                        className={cn("group bg-card rounded-2xl border border-border/50 overflow-hidden shadow-sm hover:shadow-xl hover:shadow-primary/10 transition-shadow", searchParams.get("deal") === deal.id && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
                       >
                         <div className="relative h-48 overflow-hidden">
                           <img src={coverImage} alt={restaurantName} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
@@ -269,18 +279,21 @@ export default function Deals() {
                                 {expiresIn}
                               </div>
                             </div>
-                            {user ? (
-                              <Button
-                                variant="gold"
-                                size="sm"
-                                disabled={!canAfford || redeemDeal.isPending}
-                                onClick={() => handleRedeem(deal)}
-                              >
-                                {redeemDeal.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : canAfford ? "Redeem" : "Need more XP"}
-                              </Button>
-                            ) : (
-                              <Link to="/auth"><Button variant="gold" size="sm">Sign in</Button></Link>
-                            )}
+                            <div className="flex items-center gap-2">
+                              <ShareLink title={`${deal.title} at ${restaurantName}`} text={`Check out ${deal.title} at ${restaurantName} on CityBites!`} path={`/deals?deal=${deal.id}`} variant="icon" />
+                              {user ? (
+                                <Button
+                                  variant="gold"
+                                  size="sm"
+                                  disabled={!canAfford || redeemDeal.isPending}
+                                  onClick={() => handleRedeem(deal)}
+                                >
+                                  {redeemDeal.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : canAfford ? "Redeem" : "Need more XP"}
+                                </Button>
+                              ) : (
+                                <Link to="/auth"><Button variant="gold" size="sm">Sign in</Button></Link>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </motion.div>

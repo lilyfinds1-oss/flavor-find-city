@@ -272,7 +272,7 @@ export default function ProfilePage() {
           {/* Community Activity */}
           <CommunityActivity />
 
-          {/* Saved Restaurants */}
+          {/* Voucher wallet */}
           <MyVouchers />
 
           {/* Saved Restaurants */}

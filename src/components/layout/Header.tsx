@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, Search, MapPin, User, Sparkles, Trophy, ChevronDown, Shield, LogOut, Zap, CreditCard, Users, MoreHorizontal, Map, Tag, Star, BookOpen, MessageSquare, Heart, UtensilsCrossed, Download, Settings, BarChart3, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,17 @@ export function Header() {
   const { city, cities, setCity } = useCity();
   const { data: claimedRestaurants } = useMyClaimedRestaurants();
   const isOwner = (claimedRestaurants?.length || 0) > 0;
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   const getUserInitials = () => {
     if (!user?.email) return "U";
@@ -145,6 +156,8 @@ export function Header() {
             size="icon-sm"
             className="text-muted-foreground hover:text-foreground"
             onClick={() => setSearchOpen(true)}
+            aria-label="Search CityBites (Control or Command K)"
+            title="Search CityBites (⌘K / Ctrl+K)"
           >
             <Search className="w-4 h-4" />
           </Button>

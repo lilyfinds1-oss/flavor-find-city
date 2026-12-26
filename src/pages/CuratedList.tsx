@@ -8,6 +8,7 @@ import { useRestaurants } from "@/hooks/useRestaurants";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ShareLink } from "@/components/restaurant/ShareLink";
 
 const LIST_CONFIG: Record<string, { title: string; description: string; cuisine?: string; tags?: string[]; icon: string }> = {
   biryani: {
@@ -98,6 +99,9 @@ export default function CuratedList() {
                 </h1>
               </div>
               <p className="text-muted-foreground max-w-2xl text-lg">{config.description}</p>
+              <div className="mt-5">
+                <ShareLink title={`${config.title} — CityBites`} text={`${config.description} Explore the ${config.title} list on CityBites.`} path={`/lists/${slug}`} />
+              </div>
             </div>
           </section>
 

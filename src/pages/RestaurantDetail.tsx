@@ -1,6 +1,6 @@
 import { useParams, Link } from "react-router-dom";
 import { useEffect } from "react";
-import { Star, MapPin, Phone, Globe, Clock, Heart, Navigation, ChevronLeft, Award, Users, Utensils, CheckCircle } from "lucide-react";
+import { Star, MapPin, Phone, Globe, Clock, Heart, Navigation, ChevronLeft, Award, Users, Utensils, CheckCircle, MessageCircle } from "lucide-react";
 import { useIsSaved, useToggleSave } from "@/hooks/useSavedRestaurants";
 import { useAuth } from "@/hooks/useAuth";
 import { Header } from "@/components/layout/Header";
@@ -14,6 +14,7 @@ import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { ReviewVoteButton } from "@/components/reviews/ReviewVoteButton";
 import { ShareReview } from "@/components/reviews/ShareReview";
 import { ShareRestaurant } from "@/components/restaurant/ShareRestaurant";
+import { getWhatsAppReservationUrl } from "@/components/restaurant/ShareLink";
 import { PhotoGallery } from "@/components/restaurant/PhotoGallery";
 import { ClaimRestaurant } from "@/components/restaurant/ClaimRestaurant";
 import { formatDistanceToNow } from "date-fns";
@@ -422,6 +423,13 @@ export default function RestaurantDetail() {
                     <Navigation className="w-4 h-4" />
                     Get Directions
                   </Button>
+                  {restaurant.phone && (
+                    <Button asChild variant="outline" size="lg" className="w-full gap-2 border-success/30 text-success hover:bg-success/10 hover:text-success">
+                      <a href={getWhatsAppReservationUrl(restaurant.phone, restaurant.name, restaurant.city)} target="_blank" rel="noopener noreferrer">
+                        <MessageCircle className="w-4 h-4" /> Reserve via WhatsApp
+                      </a>
+                    </Button>
+                  )}
                   <SidebarSaveButton restaurantId={restaurant.id} />
                   <ClaimRestaurant restaurantId={restaurant.id} restaurantName={restaurant.name} />
                 </div>

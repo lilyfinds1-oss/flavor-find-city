@@ -41,15 +41,6 @@ export function ShareRestaurant({ name, slug, description, variant = "icon" }: S
   const shareFacebook = () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, "_blank");
   const shareWhatsApp = () => window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`, "_blank");
 
-  // Try native share first on mobile
-  if (navigator.share && variant === "icon") {
-    return (
-      <Button variant="glass" size="icon" className="w-9 h-9 sm:w-10 sm:h-10" onClick={handleNativeShare}>
-        <Share2 className="w-5 h-5" />
-      </Button>
-    );
-  }
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -65,6 +56,11 @@ export function ShareRestaurant({ name, slug, description, variant = "icon" }: S
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
+        {typeof navigator !== "undefined" && navigator.share && (
+          <DropdownMenuItem onClick={handleNativeShare} className="gap-2">
+            <Share2 className="w-4 h-4" /> Share…
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onClick={handleCopy} className="gap-2">
           {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
           {copied ? "Copied!" : "Copy Link"}

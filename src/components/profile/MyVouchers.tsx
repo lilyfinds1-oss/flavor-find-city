@@ -37,13 +37,6 @@ export interface VoucherDisplayData {
   usedAt?: string | null;
 }
 
-function getVoucherLink(id: string) {
-  const url = new URL("/profile", window.location.origin);
-  url.searchParams.set("voucher", id);
-  url.hash = "vouchers";
-  return url.toString();
-}
-
 export function VoucherPassDialog({
   voucher,
   open,
@@ -83,7 +76,7 @@ export function VoucherPassDialog({
             <div className="space-y-4 p-6">
               <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card p-4">
                 <QRCodeSVG
-                  value={getVoucherLink(voucher.id)}
+                  value={code}
                   size={168}
                   level="M"
                   includeMargin
