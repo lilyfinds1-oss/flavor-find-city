@@ -59,7 +59,7 @@ export function ShareLink({
           {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
           {copied ? "Copied" : "Copy link"}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={(event) => { event.preventDefault(); shareWhatsApp(); }} className="gap-2">
+          <DropdownMenuItem onSelect={(event) => { event.preventDefault(); shareWhatsApp(); }} className="gap-2">
           <MessageCircle className="h-4 w-4" /> WhatsApp
         </DropdownMenuItem>
       </DropdownMenuContent>

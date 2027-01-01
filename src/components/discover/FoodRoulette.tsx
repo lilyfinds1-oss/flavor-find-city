@@ -8,42 +8,14 @@ import { useCity } from "@/contexts/CityContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-
-const MOODS = [
-  { label: "Anything", emoji: "🎲", matches: [] },
-  { label: "Desi BBQ", emoji: "🔥", matches: ["desi", "bbq"] },
-  { label: "Biryani", emoji: "🍛", matches: ["desi", "indian", "middle_eastern"] },
-  { label: "Fast food", emoji: "🍔", matches: ["fast_food", "burger", "pizza"] },
-  { label: "Cafe & chai", emoji: "☕", matches: ["cafe", "bakery"] },
-  { label: "Late night", emoji: "🌙", matches: ["fast_food", "pizza", "burger", "bbq", "cafe"] },
-] as const;
-
-const BUDGETS = [
-  { label: "Any budget", value: "" },
-  { label: "Under Rs. 1,000", value: "$" },
-  { label: "Rs. 1,000–2,500", value: "$$" },
-  { label: "Rs. 2,500+", value: "$$$+" },
-] as const;
+import { ROULETTE_BUDGETS, ROULETTE_MOODS, matchesRouletteBudget, matchesRouletteMood } from "@/lib/roulette-utils";
 
 const WHEEL_TOKENS = ["primary", "accent", "ai-pulse", "success", "trending", "primary-glow", "amber", "sage"];
-
-function matchesBudget(restaurant: Restaurant, budget: string) {
-  if (!budget) return true;
-  if (budget === "$$$+") return restaurant.price_range === "$$$" || restaurant.price_range === "$$$$";
-  return restaurant.price_range === budget;
-}
-
-function matchesMood(restaurant: Restaurant, moodLabel: string) {
-  const mood = MOODS.find((option) => option.label === moodLabel);
-  if (!mood || mood.matches.length === 0) return true;
-  const searchText = [restaurant.name, restaurant.description, restaurant.ambience, ...(restaurant.tags || []), ...(restaurant.signature_dishes || [])]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase()
-    .replace(/_/g, " ");
-  const cuisines = (restaurant.cuisines || []).map((cuisine) => cuisine.toLowerCase());
-  return mood.matches.some((match) => cuisines.includes(match) || searchText.includes(match.replace(/_/g, " ")) || searchText.includes(match));
-}
+const MOODS = ROULETTE_MOODS.map((mood, index) => ({
+  ...mood,
+  emoji: ["🎲", "🔥", "🍛", "🍔", "☕", "🌙"][index],
+}));
+const BUDGETS = ROULETTE_BUDGETS;
 
 export function FoodRoulette() {
   const { city } = useCity();
@@ -61,7 +33,7 @@ export function FoodRoulette() {
   }, []);
 
   const matches = useMemo(
-    () => restaurants.filter((restaurant) => matchesMood(restaurant, mood) && matchesBudget(restaurant, budget)),
+    () => restaurants.filter((restaurant) => matchesRouletteMood(restaurant, mood) && matchesRouletteBudget(restaurant, budget)),
     [restaurants, mood, budget],
   );
   const wheelItems = matches.slice(0, 8);
@@ -78,7 +50,9 @@ export function FoodRoulette() {
   const spin = () => {
     if (!wheelItems.length || isSpinning) return;
     const winnerIndex = Math.floor(Math.random() * wheelItems.length);
-    const nextRotation = rotation + 360 * (reduceMotion ? 1 : 7) - (winnerIndex + 0.5) * segmentAngle;
+    const currentAngle = ((rotation % 360) + 360) % 360;
+    const targetAngle = ((360 - currentAngle - (winnerIndex + 0.5) * segmentAngle) % 360 + 360) % 360;
+    const nextRotation = rotation + 360 * (reduceMotion ? 1 : 7) + targetAngle;
     setWinner(null);
     setIsSpinning(true);
     setRotation(nextRotation);
@@ -119,6 +93,7 @@ export function FoodRoulette() {
                   <button
                     key={option.label}
                     type="button"
+                    disabled={isSpinning}
                     aria-pressed={mood === option.label}
                     onClick={() => { setMood(option.label); setWinner(null); }}
                     className={cn(
@@ -140,10 +115,11 @@ export function FoodRoulette() {
                   <button
                     key={option.value || "any"}
                     type="button"
+                    disabled={isSpinning}
                     aria-pressed={budget === option.value}
                     onClick={() => { setBudget(option.value); setWinner(null); }}
                     className={cn(
-                      "rounded-lg border px-3 py-1.5 text-xs transition-colors sm:text-sm",
+                      "rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm",
                       budget === option.value
                         ? "border-accent/60 bg-accent/10 text-foreground"
                         : "border-border/70 text-muted-foreground hover:text-foreground",

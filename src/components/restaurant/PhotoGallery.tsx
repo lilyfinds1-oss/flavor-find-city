@@ -15,6 +15,7 @@ export function PhotoGallery({ photos, restaurantName }: PhotoGalleryProps) {
   const [zoomed, setZoomed] = useState(false);
   const pointerStartX = useRef<number | null>(null);
   const thumbnailRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const reduceMotion = useReducedMotion();
 
   const closeLightbox = useCallback(() => {
@@ -32,8 +33,13 @@ export function PhotoGallery({ photos, restaurantName }: PhotoGalleryProps) {
 
   useEffect(() => {
     if (!lightboxOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "ArrowRight") {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeLightbox();
+      } else if (event.key === "ArrowRight") {
         event.preventDefault();
         next();
       } else if (event.key === "ArrowLeft") {
@@ -46,8 +52,12 @@ export function PhotoGallery({ photos, restaurantName }: PhotoGalleryProps) {
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [lightboxOpen, next, prev]);
+    closeButtonRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [lightboxOpen, next, prev, closeLightbox]);
 
   useEffect(() => {
     if (lightboxOpen) thumbnailRefs.current[currentIndex]?.scrollIntoView({ block: "nearest", inline: "center" });
@@ -99,7 +109,7 @@ export function PhotoGallery({ photos, restaurantName }: PhotoGalleryProps) {
             onClick={closeLightbox}
           >
             <div className="absolute left-4 top-4 right-16 truncate text-sm font-medium text-white/75 sm:left-6 sm:top-5">{restaurantName} <span className="ml-2 text-white/45">{currentIndex + 1} / {photos.length}</span></div>
-            <Button type="button" variant="ghost" size="icon" aria-label="Close photo gallery" className="absolute right-3 top-3 z-20 text-white hover:bg-white/10 hover:text-white sm:right-5 sm:top-4" onClick={(event) => { event.stopPropagation(); closeLightbox(); }}>
+            <Button ref={closeButtonRef} type="button" variant="ghost" size="icon" aria-label="Close photo gallery" className="absolute right-3 top-3 z-20 text-white hover:bg-white/10 hover:text-white sm:right-5 sm:top-4" onClick={(event) => { event.stopPropagation(); closeLightbox(); }}>
               <X className="h-6 w-6" />
             </Button>
 

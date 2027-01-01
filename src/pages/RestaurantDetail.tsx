@@ -14,7 +14,7 @@ import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { ReviewVoteButton } from "@/components/reviews/ReviewVoteButton";
 import { ShareReview } from "@/components/reviews/ShareReview";
 import { ShareRestaurant } from "@/components/restaurant/ShareRestaurant";
-import { getWhatsAppReservationUrl } from "@/components/restaurant/ShareLink";
+import { getWhatsAppReservationUrl } from "@/lib/share-utils";
 import { PhotoGallery } from "@/components/restaurant/PhotoGallery";
 import { ClaimRestaurant } from "@/components/restaurant/ClaimRestaurant";
 import { formatDistanceToNow } from "date-fns";
@@ -318,12 +318,19 @@ export default function RestaurantDetail() {
               </div>
 
               {/* Mobile sidebar actions */}
-              <div className="lg:hidden flex gap-2">
+              <div className="lg:hidden flex flex-wrap gap-2">
                 <Button variant="hero" size="lg" className="flex-1 gap-2" onClick={handleGetDirections}>
                   <Navigation className="w-4 h-4" />
                   Directions
                 </Button>
                 <SidebarSaveButton restaurantId={restaurant.id} />
+                {restaurant.phone && (
+                  <Button asChild variant="outline" size="lg" className="w-full gap-2 border-success/30 text-success hover:bg-success/10 hover:text-success">
+                    <a href={getWhatsAppReservationUrl(restaurant.phone, restaurant.name, restaurant.city)} target="_blank" rel="noopener noreferrer">
+                      <MessageCircle className="w-4 h-4" /> Reserve via WhatsApp
+                    </a>
+                  </Button>
+                )}
               </div>
 
               {restaurant.description && (
